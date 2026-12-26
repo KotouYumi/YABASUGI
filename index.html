@@ -378,7 +378,7 @@ function embeddedProduct(p){
  return card;
 }
 function login(){closeModal();closeDrawer();if(authenticated){showAdmin();return}if(!cloudConfigured||!window.firebase?.apps?.length){alert('Firebaseに接続できません。再読み込みしてからお試しください。');return}const p=el('div');p.append(el('h2','','管理者ログイン'));const mail=field(p,'管理者メールアドレス','','text'),pw=field(p,'パスワード','','text');pw.type='password';pw.autocomplete='current-password';const err=el('p');err.style.color='#b33250';p.append(err);const submit=async()=>{try{await firebase.auth().signInWithEmailAndPassword(mail.value.trim(),pw.value);authenticated=!!firebase.auth().currentUser&&!firebase.auth().currentUser.isAnonymous;closeModal();showAdmin()}catch(e){err.textContent='ログインできません。メールアドレス・パスワード・認証設定をご確認ください。'}};p.append(btn('ログイン',submit),btn('閉じる',closeModal,'btn secondary'));modal(p);mail.focus()}
-function showAdmin(){detailId=null;if(!authenticated){login();return}if(!cloudReady){alert('コンテンツの読み込み完了後に管理画面を開いてください。');return}const p=el('div');p.append(el('h2','','管理者メニュー'));p.append(btn('クイズ司会者卓を開く',()=>{location.href='quiz/admin.html'}));p.append(el('div','notice','編集内容はFirebaseに保存され、部員の画面に同期されます。保存完了表示を確認してください。'));const t=el('div','editor-tabs');[['items','サイト編集'],['slides','バナー管理'],['products','グッズ販売管理'],['bingo','ビンゴシステム'],['data','データ管理']].forEach(([k,v])=>t.append(btn(v,()=>{tab=k;showAdmin()},tab===k?'active':'')));p.append(t);if(tab==='data'){
+function showAdmin(){detailId=null;if(!authenticated){login();return}if(!cloudReady){alert('コンテンツの読み込み完了後に管理画面を開いてください。');return}const p=el('div');p.append(el('h2','','管理者メニュー'));p.append(el('div','notice','編集内容はFirebaseに保存され、部員の画面に同期されます。保存完了表示を確認してください。'));const t=el('div','editor-tabs');[['items','サイト編集'],['slides','バナー管理'],['products','グッズ販売管理'],['bingo','ビンゴシステム'],['quiz','クイズシステム'],['data','データ管理']].forEach(([k,v])=>t.append(btn(v,()=>{tab=k;showAdmin()},tab===k?'active':'')));p.append(t);if(tab==='data'){
  p.append(el('p','notice','イベントモード：オフライン特典会以外の分類とトップバナーを非表示にします。登録済みデータは保持されます。画面上の非表示であり、アクセス制限ではありません。'));
  const eventToggle=checkboxField(p,'イベントモードを有効にする',data.eventMode);p.append(btn('公開設定を保存',async()=>{data.eventMode=eventToggle.checked;if(await save())showAdmin()},'btn secondary'));
  p.append(btn('管理者ログアウト',async()=>{await firebase.auth().signOut();authenticated=false;closeModal();render()},'btn secondary'));
@@ -395,6 +395,9 @@ function showAdmin(){detailId=null;if(!authenticated){login();return}if(!cloudRe
    p.append(el('p','','抽選機は管理者メニューから操作できます。ビンゴカードは一般画面から取得・操作できます。'));
    p.append(btn('抽選機を開く',()=>{closeModal();showBingo(true)}));
    p.append(el('p','subtle','抽選履歴はクラウドで共有されます。'));
+ }else if(tab==='quiz'){
+   p.append(el('p','','クイズの進行・解答管理・音響操作を行います。'));
+   p.append(btn('司会者卓を開く',()=>{location.href='quiz/admin.html'}));
  }else{
    p.append(el('p','','JSONに商品情報・本文画像・バナーを含めて書き出します。'));
    p.append(btn('JSONを書き出す',exportJSON));const f=el('label','field','JSONを読み込む'),inp=el('input');inp.type='file';inp.accept='.json,application/json';
