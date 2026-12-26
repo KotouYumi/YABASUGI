@@ -1,1 +1,1 @@
-{"name":"yabasugi","version":"1.10.0","private":true,"scripts":{"build":"node scripts/build-static.cjs"},"dependencies":{"firebase-admin":"^13.4.0"},"engines":{"node":"22.x"}}
+{"name":"yabasugi","version":"1.12.0","private":true,"scripts":{"build":"node scripts/build-static.cjs"},"dependencies":{"firebase-admin":"^13.4.0"},"engines":{"node":"22.x"}}
