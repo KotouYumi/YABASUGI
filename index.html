@@ -354,14 +354,19 @@ async function ensureAdminCms(){
   const ref=firebase.database().ref('cms/content');
   await new Promise((resolve,reject)=>{adminCmsRef=ref;adminCmsCallback=snap=>{
    if(gen!==authGeneration||!authenticated)return;
-   const remote=snap.val();cloudReady=true;
+   const remote=snap.val();if(!remote||typeof remote!=='object'){cloudReady=false;reject(Error('移行先の記事データを確認できません'));return;}cloudReady=true;
    if(contentPending){resolve();return;}
    const changed=canonical(remote)!==canonical(contentBaseline);
    if(changed&&contentBaseline!==null&&!detailId&&document.getElementById('modal').classList.contains('show')){closeModal();alert('他の画面でサイト情報が更新されたため、編集中の画面を閉じました。再度開いてください。')}
    contentBaseline=remote;applyContent(remote);statusCloud('クラウド同期済み／管理者ログイン中');resolve();
   };ref.on('value',adminCmsCallback,e=>{cloudReady=false;statusCloud('読み込み失敗：'+e.message,true);reject(e)});});
   if(gen!==authGeneration||!authenticated)throw Error('管理者認証が終了しました');
- })();adminCmsPromise=job;try{return await job}catch(e){if(adminCmsPromise===job)detachAdminCms();throw e}
+ })();adminCmsPromise=job;try{return await job}catch(e){
+  if(adminCmsPromise===job){detachAdminCms();cloudReady=false;
+   // Keep published content visible on migration failure, but do not allow CMS editing.
+   try{const value=await cmsRequest('list');if(gen===authGeneration&&authenticated&&!adminCmsPromise&&contentBaseline===null){memberSession=value.member===true;applyContent(value);cloudReady=false;}}catch(_){}
+  }throw e;
+ }
 }
 function cloudInit(){
  cloudConfigured=!!(window.YABASUGI_FIREBASE_CONFIG?.apiKey&&window.YABASUGI_FIREBASE_CONFIG?.databaseURL);

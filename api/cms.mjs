@@ -36,25 +36,23 @@ async function throttle(request,config){
 }
 async function migrate(request){
  if(!await admin(request))return json({error:'管理者認証が必要です'},403);
- if((await db().ref('cms/migrated').get()).val()===true)return json({ok:true,already:true});
- const root=db().ref();
- // Root transaction is used once so legacy deletion + canonical creation are atomic.
- // The migration preserves unrelated data, including quiz and bingo, on retries.
- for(let attempt=0;attempt<3;attempt++){
-  const before=await root.get();if(before.child('cms/migrated').val()===true)return json({ok:true,already:true});
-  const result=await root.transaction(current=>{
-   if(!current||typeof current!=='object')return undefined;
-   if(current.cms?.migrated===true)return undefined;
-   if(current.cms?.content!=null)return undefined; // never overwrite unexpected data
-   const legacy=current.site?.content;
-   const content=core.normalizeContent(legacy);
-   const site={...(current.site||{})};delete site.content;
-   return {...current,site,cms:{migrated:true,content:{...content,schemaVersion:110}}};
-  },undefined,false);
-  if(result.committed)return json({ok:true});
-  if((await db().ref('cms/migrated').get()).val()===true)return json({ok:true,already:true});
- }
- return json({error:'記事移行を確定できませんでした。旧データは削除していません。'},409);
+ // Read the actual remote value with an ETag; do not abort on the SDK's initially empty cache.
+ // Only cms is written. Legacy content stays protected by the deployed v1.10 rules as a recovery copy.
+ const {access_token}=await app().options.credential.getAccessToken();
+ const url=DB_URL+'/cms.json';const headers={Authorization:'Bearer '+access_token};
+ const old=await fetch(url,{headers:{...headers,'X-Firebase-ETag':'true'},cache:'no-store'});
+ if(!old.ok)throw Error('Migration read failed');
+ const etag=old.headers.get('etag'), current=await old.json();
+ if(current?.migrated===true&&current.content&&typeof current.content==='object')return json({ok:true,already:true});
+ if(current!==null||!etag)return json({error:'移行先に未確認のデータがあります。上書きせず中止しました。'},409);
+ const legacy=(await db().ref('site/content').get()).val();
+ if(!legacy||typeof legacy!=='object'||!Object.prototype.hasOwnProperty.call(legacy,'items'))return json({error:'旧記事データを確認できません。バックアップからの復旧が必要です。'},409);
+ const content=core.normalizeContent(legacy);
+ if(core.arr(legacy.items).length!==content.items.length)return json({error:'記事数が一致しないため移行を中止しました。'},409);
+ const write=await fetch(url,{method:'PUT',headers:{...headers,'Content-Type':'application/json','if-match':etag},body:JSON.stringify({migrated:true,content:{...content,schemaVersion:110}}),cache:'no-store'});
+ if(write.ok){await write.arrayBuffer();return json({ok:true});}
+ if(write.status===412){const other=await write.json();if(other?.migrated===true&&other.content&&typeof other.content==='object')return json({ok:true,already:true});return json({error:'移行先が変更されました。上書きせず中止しました。'},409);}
+ throw Error('Migration write failed: '+write.status);
 }
 export default {async fetch(request){
  try{
